@@ -2107,6 +2107,7 @@ export default function RentalBoardPage() {
                                                     },
                                                   ]
                                             );
+                                            setShoeDropdownOpen(false);
                                             setShoeSearchQuery("");
                                           } else {
                                             setSelectedShoeId(s.shoeId);
@@ -2241,7 +2242,8 @@ export default function RentalBoardPage() {
                   </div>
                 )}
 
-                {/* Step 4: Duration & Pricing */}
+                {/* Step 4: Duration & Pricing (hidden when Group mode uses Per-shoe duration) */}
+                {(!isGroupMode || groupSameDuration) && (
                 <div>
                   <label className="block text-xs font-semibold text-[#29221E] uppercase tracking-wider mb-1.5">
                     {t("rentals.durationTiming", "4. Rental Duration")}
@@ -2288,6 +2290,7 @@ export default function RentalBoardPage() {
                     </button>
                   </div>
                 </div>
+                )}
 
                 {/* Step 5: Start Time */}
                 <div>

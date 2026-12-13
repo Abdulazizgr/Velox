@@ -103,6 +103,17 @@ export default function GroupRentalCard({
   const [returnPaymentMethod, setReturnPaymentMethod] = useState<"CASH" | "TELEBIRR" | "CBE">("CASH");
   const [returningAll, setReturningAll] = useState(false);
 
+  const [showGroupEditModal, setShowGroupEditModal] = useState(false);
+  const [editGroupName, setEditGroupName] = useState(group.customerName || "");
+  const [editGroupPhone, setEditGroupPhone] = useState(group.customerPhone || "");
+  const [editGroupPaymentStatus, setEditGroupPaymentStatus] = useState<"PAID" | "UNPAID">(
+    group.paymentStatus || "UNPAID"
+  );
+  const [editGroupPaymentMethod, setEditGroupPaymentMethod] = useState<"CASH" | "TELEBIRR" | "CBE">(
+    "CASH"
+  );
+  const [savingGroupEdit, setSavingGroupEdit] = useState(false);
+
   useEffect(() => {
     const interval = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(interval);
@@ -208,6 +219,28 @@ export default function GroupRentalCard({
     }
   };
 
+  const handleSaveGroupEdit = async () => {
+    setSavingGroupEdit(true);
+    try {
+      const res = await fetch(`/api/rentals/group/${group._id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName: editGroupName,
+          customerPhone: editGroupPhone,
+          paymentStatus: editGroupPaymentStatus,
+          paymentMethod: editGroupPaymentStatus === "PAID" ? editGroupPaymentMethod : undefined,
+        }),
+      });
+      if (res.ok) {
+        setShowGroupEditModal(false);
+        onRefresh();
+      }
+    } finally {
+      setSavingGroupEdit(false);
+    }
+  };
+
   const readyShoes = availableShoes.filter((s) => s.status === "AVAILABLE");
 
   return (
@@ -236,8 +269,13 @@ export default function GroupRentalCard({
               <>
                 <button
                   type="button"
-                  title="Edit"
-                  onClick={() => onEditSession(earliestSession)}
+                  title="Edit Group"
+                  onClick={() => {
+                    setEditGroupName(group.customerName || "");
+                    setEditGroupPhone(group.customerPhone || "");
+                    setEditGroupPaymentStatus(group.paymentStatus || "UNPAID");
+                    setShowGroupEditModal(true);
+                  }}
                   className="rounded-lg border border-[#E9D9C5] p-1.5 text-[#6E6055] hover:bg-[#FAF6F0] hover:text-[#29221E]"
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -284,7 +322,11 @@ export default function GroupRentalCard({
             </div>
             <div
               className={`mt-1 font-mono text-4xl font-black tracking-tight ${
-                earliestTimer.isOverdue ? "text-red-600" : "text-[#D96827]"
+                earliestTimer.isOverdue
+                  ? "text-red-600"
+                  : earliestTimer.mins <= 5
+                  ? "text-amber-600"
+                  : "text-[#D96827]"
               }`}
             >
               {earliestTimer.formatted}
@@ -292,7 +334,11 @@ export default function GroupRentalCard({
             <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#E9D9C5]">
               <div
                 className={`h-full rounded-full transition-all ${
-                  earliestTimer.isOverdue ? "bg-red-500" : "bg-[#D96827]"
+                  earliestTimer.isOverdue
+                    ? "bg-red-500"
+                    : earliestTimer.mins <= 5
+                    ? "bg-amber-500"
+                    : "bg-[#D96827]"
                 }`}
                 style={{ width: `${progressPct}%` }}
               />
@@ -314,52 +360,64 @@ export default function GroupRentalCard({
               return (
                 <div
                   key={s._id}
-                  className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs border ${
+                  className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-sm border ${
                     isReturned
                       ? "bg-[#FAF6F0] border-[#E9D9C5] text-[#8C7E72]"
                       : "bg-white border-[#E9D9C5] text-[#29221E]"
                   }`}
                 >
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-2">
                     <span className="font-mono font-bold">{s.shoeId}</span>
-                    {s.shoeSize > 0 && <span className="text-[#6E6055]">#{s.shoeSize}</span>}
+                    {s.shoeSize > 0 && <span className="text-xs text-[#6E6055]">#{s.shoeSize}</span>}
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     {isReturned ? (
-                      <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
                         <CheckCircle2 className="h-3.5 w-3.5" /> Returned
                       </span>
                     ) : (
                       <>
                         <span
                           className={`font-mono font-bold mr-1 ${
-                            timer.isOverdue ? "text-red-600" : "text-[#D96827]"
+                            timer.isOverdue
+                              ? "text-red-600"
+                              : timer.mins <= 5
+                              ? "text-amber-600"
+                              : "text-[#D96827]"
                           }`}
                         >
                           {timer.formatted}
                         </span>
+                        <button
+                          type="button"
+                          title="Edit Shoe"
+                          onClick={() => onEditSession(s)}
+                          className="rounded-lg bg-[#FAF6F0] p-1.5 text-[#6E6055] hover:text-[#29221E]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
                         {!s.hasOwnSkates && (
                           <button
                             type="button"
                             title="Change Shoe"
                             onClick={() => onSwapShoe(s)}
-                            className="rounded bg-[#FAF6F0] p-1 text-[#6E6055] hover:text-[#29221E]"
+                            className="rounded-lg bg-[#FAF6F0] p-1.5 text-[#6E6055] hover:text-[#29221E]"
                           >
-                            <Repeat className="h-3 w-3" />
+                            <Repeat className="h-3.5 w-3.5" />
                           </button>
                         )}
                         <button
                           type="button"
                           title="Cancel"
                           onClick={() => onCancelSession(s)}
-                          className="rounded bg-red-50 p-1 text-red-600 hover:bg-red-100"
+                          className="rounded-lg bg-red-50 p-1.5 text-red-600 hover:bg-red-100"
                         >
-                          <Ban className="h-3 w-3" />
+                          <Ban className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => onReturnSingleShoe(s)}
-                          className="rounded bg-[#D96827] px-2 py-0.5 text-[11px] font-bold text-white hover:bg-[#C2571A]"
+                          className="rounded-lg bg-[#D96827] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#C2571A]"
                         >
                           Return
                         </button>
@@ -639,6 +697,97 @@ export default function GroupRentalCard({
                 className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-500"
               >
                 {returningAll ? "Settling..." : `Confirm Return All (${totalDue} ETB)`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* General Group Edit Modal */}
+      {showGroupEditModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#E9D9C5] bg-white p-5 text-[#29221E] shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E9D9C5]">
+              <h3 className="font-bold">Edit Group {group.groupNumber}</h3>
+              <button onClick={() => setShowGroupEditModal(false)}>
+                <X className="h-4 w-4 text-[#6E6055]" />
+              </button>
+            </div>
+            <div className="mt-3 space-y-3 text-sm">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#6E6055]">
+                  Customer / Family Name (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={editGroupName}
+                  onChange={(e) => setEditGroupName(e.target.value)}
+                  placeholder={`Group ${group.groupNumber}`}
+                  className="w-full rounded-xl border border-[#E9D9C5] bg-[#FAF6F0] px-3 py-2 text-sm text-[#29221E]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#6E6055]">
+                  Phone Number (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={editGroupPhone}
+                  onChange={(e) => setEditGroupPhone(e.target.value)}
+                  placeholder="09..."
+                  className="w-full rounded-xl border border-[#E9D9C5] bg-[#FAF6F0] px-3 py-2 text-sm text-[#29221E]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#6E6055]">
+                  Payment Status
+                </label>
+                <div className="flex gap-2">
+                  {(["UNPAID", "PAID"] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setEditGroupPaymentStatus(st)}
+                      className={`flex-1 rounded-xl py-2 text-xs font-bold ${
+                        editGroupPaymentStatus === st
+                          ? "bg-[#0369A1] text-white"
+                          : "bg-[#F8F1E7] text-[#6E6055]"
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {editGroupPaymentStatus === "PAID" && (
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-[#6E6055]">
+                    Payment Channel
+                  </label>
+                  <div className="flex gap-2">
+                    {(["CASH", "TELEBIRR", "CBE"] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setEditGroupPaymentMethod(m)}
+                        className={`flex-1 rounded-xl py-2 text-xs font-bold ${
+                          editGroupPaymentMethod === m
+                            ? "bg-emerald-600 text-white"
+                            : "bg-[#F8F1E7] text-[#6E6055]"
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <button
+                type="button"
+                disabled={savingGroupEdit}
+                onClick={handleSaveGroupEdit}
+                className="w-full rounded-xl bg-[#D96827] py-2.5 text-sm font-bold text-white hover:bg-[#C2571A]"
+              >
+                {savingGroupEdit ? "Saving..." : "Save Group Changes"}
               </button>
             </div>
           </div>
