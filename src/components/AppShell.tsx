@@ -58,6 +58,7 @@ export function AppShell({ user, children }: AppShellProps) {
     ? [
         { href: "/", label: t("nav.dashboard", "Dashboard"), icon: Sparkles },
         { href: "/rentals", label: t("nav.rentals", "Rentals"), icon: Timer },
+        { href: "/free-skating", label: "Free Skating", icon: Sparkles },
         { href: "/concession", label: t("nav.pos", "Shop"), icon: ShoppingBag },
         { href: "/inventory/shoes", label: t("nav.shoes", "Skate Shoes"), icon: Footprints },
         { href: "/inventory/stock", label: t("nav.stock", "Stock"), icon: Package },
@@ -69,6 +70,7 @@ export function AppShell({ user, children }: AppShellProps) {
       ]
     : [
         { href: "/rentals", label: t("nav.rentals", "Rentals"), icon: Timer },
+        { href: "/free-skating", label: "Free Skating", icon: Sparkles },
         { href: "/concession", label: t("nav.pos", "Shop"), icon: ShoppingBag },
       ];
 
@@ -77,12 +79,14 @@ export function AppShell({ user, children }: AppShellProps) {
     ? [
         { href: "/", label: t("nav.home", "Home"), icon: Sparkles },
         { href: "/rentals", label: t("nav.rentals", "Rentals"), icon: Timer },
+        { href: "/free-skating", label: "Free Skating", icon: Sparkles },
         { href: "/concession", label: t("nav.pos", "Shop"), icon: ShoppingBag },
         { href: "/inventory/shoes", label: t("nav.shoes", "Shoes"), icon: Footprints },
         { href: "/finances", label: t("nav.expenses", "Expenses"), icon: Wallet },
       ]
     : [
         { href: "/rentals", label: t("nav.rentals", "Rentals"), icon: Timer },
+        { href: "/free-skating", label: "Free Skating", icon: Sparkles },
         { href: "/concession", label: t("nav.pos", "Shop"), icon: ShoppingBag },
       ];
 

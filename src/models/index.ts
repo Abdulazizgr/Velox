@@ -11,3 +11,5 @@ export * from "./CapitalFund";
 export * from "./DailyRegister";
 export * from "./MissedDemand";
 export * from "./StockAdjustment";
+export * from "./FreeSkateSettings";
+export * from "./FreeSkateSession";
