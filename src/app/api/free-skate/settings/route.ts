@@ -37,7 +37,10 @@ export async function GET() {
     const dayKey = getTodayDayKey();
     const dateKey = getEthiopiaDateKey();
     const todayConfig = settings.schedule[dayKey] || { enabled: false, limit: 0 };
-    const usedToday = await FreeSkateSession.countDocuments({ dateKey });
+    const usedToday = await FreeSkateSession.countDocuments({
+      dateKey,
+      status: { $ne: "CANCELLED" },
+    });
     const remainingToday = todayConfig.enabled
       ? Math.max(0, todayConfig.limit - usedToday)
       : 0;

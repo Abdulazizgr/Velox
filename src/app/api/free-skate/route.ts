@@ -83,7 +83,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const usedToday = await FreeSkateSession.countDocuments({ dateKey });
+    const usedToday = await FreeSkateSession.countDocuments({
+      dateKey,
+      status: { $ne: "CANCELLED" },
+    });
     if (usedToday >= todayConfig.limit) {
       return NextResponse.json(
         { error: `Daily free skating limit (${todayConfig.limit}) has been reached.` },

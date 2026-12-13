@@ -1,6 +1,6 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 
-export type FreeSkateStatus = "ACTIVE" | "RETURNED";
+export type FreeSkateStatus = "ACTIVE" | "RETURNED" | "CANCELLED";
 
 export interface IFreeSkateSession extends Document {
   shoeId: string;
@@ -27,7 +27,7 @@ const FreeSkateSessionSchema = new Schema<IFreeSkateSession>(
     dateKey: { type: String, required: true, index: true },
     status: {
       type: String,
-      enum: ["ACTIVE", "RETURNED"],
+      enum: ["ACTIVE", "RETURNED", "CANCELLED"],
       default: "ACTIVE",
       index: true,
     },

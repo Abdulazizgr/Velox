@@ -9,8 +9,9 @@ import {
   Settings,
   BarChart3,
   RefreshCw,
-  CheckCircle2,
   Lock,
+  Ban,
+  Clock,
 } from "lucide-react";
 import { format12HourTime } from "@/lib/utils";
 
@@ -41,7 +42,7 @@ interface FreeSkateItem {
   customerName?: string;
   notes?: string;
   dateKey: string;
-  status: "ACTIVE" | "RETURNED";
+  status: "ACTIVE" | "RETURNED" | "CANCELLED";
   issuedAt: string;
   returnedAt?: string;
 }
@@ -59,6 +60,12 @@ export default function FreeSkatingPage() {
   const [sessions, setSessions] = useState<FreeSkateItem[]>([]);
   const [shoes, setShoes] = useState<AvailableShoe[]>([]);
   const [loading, setLoading] = useState(true);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const interval = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Settings / Quota
   const [enabled, setEnabled] = useState(false);
@@ -159,6 +166,20 @@ export default function FreeSkatingPage() {
     }
   };
 
+  const handleCancel = async (id: string) => {
+    const res = await fetch(`/api/free-skate/${id}/cancel`, { method: "POST" });
+    if (res.ok) {
+      fetchAll();
+    }
+  };
+
+  const formatElapsed = (issuedAt: string) => {
+    const diffSec = Math.max(0, Math.floor((nowMs - new Date(issuedAt).getTime()) / 1000));
+    const mins = Math.floor(diffSec / 60);
+    const secs = diffSec % 60;
+    return `${String(mins).padStart(2, "0")} : ${String(secs).padStart(2, "0")}`;
+  };
+
   const handleSaveSettings = async () => {
     setSavingSettings(true);
     try {
@@ -179,12 +200,27 @@ export default function FreeSkatingPage() {
   const activeList = sessions.filter((s) => s.status === "ACTIVE");
   const returnedList = sessions.filter((s) => s.status === "RETURNED");
 
+  const validSessions = sessions.filter((s) => s.status !== "CANCELLED");
+
   // Group by dateKey for Report tab
-  const reportByDate = sessions.reduce<Record<string, number>>((acc, s) => {
+  const reportByDate = validSessions.reduce<Record<string, number>>((acc, s) => {
     acc[s.dateKey] = (acc[s.dateKey] || 0) + 1;
     return acc;
   }, {});
   const reportRows = Object.entries(reportByDate).sort((a, b) => b[0].localeCompare(a[0]));
+
+  // Shoe demand for Report tab
+  const demandMap = validSessions.reduce<Record<string, { shoeId: string; shoeSize: number; count: number }>>(
+    (acc, s) => {
+      if (!acc[s.shoeId]) {
+        acc[s.shoeId] = { shoeId: s.shoeId, shoeSize: s.shoeSize, count: 0 };
+      }
+      acc[s.shoeId].count += 1;
+      return acc;
+    },
+    {}
+  );
+  const shoeDemandRows = Object.values(demandMap).sort((a, b) => b.count - a.count);
 
   return (
     <div className="min-h-screen bg-[#F7F6F3] text-[#29221E]">
@@ -329,16 +365,36 @@ export default function FreeSkatingPage() {
                       Issued: {format12HourTime(item.issuedAt)}
                       {item.returnedAt && ` • Returned: ${format12HourTime(item.returnedAt)}`}
                     </div>
+                    {item.status === "ACTIVE" && (
+                      <div className="mt-2.5 rounded-xl bg-[#FAF6F0] border border-[#E9D9C5] px-3 py-2 flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-[#6E6055] flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5 text-[#D96827]" />
+                          Skating Time
+                        </span>
+                        <span className="font-mono text-sm font-black text-[#D96827]">
+                          {formatElapsed(item.issuedAt)}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {item.status === "ACTIVE" && (
-                    <button
-                      onClick={() => handleReturn(item._id)}
-                      className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 py-2 text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Check className="h-4 w-4" />
-                      <span>Return Shoe</span>
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleCancel(item._id)}
+                        className="rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 px-3 py-2 text-xs font-bold text-red-600 flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Ban className="h-3.5 w-3.5" />
+                        <span>Cancel</span>
+                      </button>
+                      <button
+                        onClick={() => handleReturn(item._id)}
+                        className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 py-2 text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Check className="h-4 w-4" />
+                        <span>Return Shoe</span>
+                      </button>
+                    </div>
                   )}
                 </div>
               ))
@@ -353,7 +409,7 @@ export default function FreeSkatingPage() {
                 <span>Free Skating Report</span>
               </div>
               <span className="text-xs font-bold text-[#6E6055]">
-                Total Recorded: {sessions.length}
+                Total Recorded: {validSessions.length}
               </span>
             </div>
 
@@ -371,6 +427,30 @@ export default function FreeSkatingPage() {
                 ))}
               </div>
             )}
+
+            {/* Shoe Demand Breakdown */}
+            <div className="pt-4 border-t border-[#E9D9C5]">
+              <h3 className="font-bold text-sm text-[#29221E] mb-2">Shoe Demand</h3>
+              {shoeDemandRows.length === 0 ? (
+                <p className="text-xs text-[#6E6055]">No shoe demand data yet.</p>
+              ) : (
+                <div className="divide-y divide-[#E9D9C5]">
+                  {shoeDemandRows.map((row) => (
+                    <div key={row.shoeId} className="flex items-center justify-between py-2 text-sm">
+                      <span className="font-mono font-bold">
+                        {row.shoeId}{" "}
+                        <span className="font-sans text-xs font-normal text-[#6E6055]">
+                          (Size #{row.shoeSize})
+                        </span>
+                      </span>
+                      <span className="rounded-lg bg-[#E0F2FE] px-2.5 py-0.5 text-xs font-bold text-[#0369A1]">
+                        {row.count}x
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
