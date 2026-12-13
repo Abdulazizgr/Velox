@@ -105,6 +105,7 @@ export default function GroupRentalCard({
 
   const [showReturnAllModal, setShowReturnAllModal] = useState(false);
   const [returnPaymentMethod, setReturnPaymentMethod] = useState<"CASH" | "TELEBIRR" | "CBE">("CASH");
+  const [returnCustomAmount, setReturnCustomAmount] = useState("");
   const [returningAll, setReturningAll] = useState(false);
 
   const [showGroupEditModal, setShowGroupEditModal] = useState(false);
@@ -221,7 +222,7 @@ export default function GroupRentalCard({
     }
   };
 
-  const handleReturnAll = async () => {
+  const handleReturnAll = async (paymentStatus: "PAID" | "UNPAID" = "PAID") => {
     setReturningAll(true);
     try {
       const res = await fetch(`/api/rentals/group/${group._id}/return`, {
@@ -229,7 +230,7 @@ export default function GroupRentalCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           paymentMethod: returnPaymentMethod,
-          paymentStatus: "PAID",
+          paymentStatus,
         }),
       });
       if (res.ok) {
@@ -698,64 +699,123 @@ export default function GroupRentalCard({
         </div>
       )}
 
-      {/* Return All Settlement Modal */}
-      {showReturnAllModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#E9D9C5] bg-white p-5 text-[#29221E] shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E9D9C5]">
-              <h3 className="font-bold">Return All — Group {group.groupNumber}</h3>
-              <button onClick={() => setShowReturnAllModal(false)}>
-                <X className="h-4 w-4 text-[#6E6055]" />
-              </button>
-            </div>
-            <div className="mt-3 space-y-3 text-sm">
-              <div className="rounded-xl bg-[#FAF6F0] border border-[#E9D9C5] p-3 space-y-1.5">
-                <div className="flex justify-between text-[#6E6055]">
-                  <span>Unpaid Skate & Extensions:</span>
-                  <span className="font-semibold text-[#29221E]">{unpaidRentalTotal} ETB</span>
+      {/* Return All Settlement Modal (matches Return Skates & Settle) */}
+      {showReturnAllModal && (() => {
+        const effectiveRental =
+          returnCustomAmount !== "" && !Number.isNaN(Number(returnCustomAmount))
+            ? Number(returnCustomAmount)
+            : unpaidRentalTotal;
+        const effectiveTotal = effectiveRental + (group.unpaidTabTotal || 0);
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+            <div className="w-full max-w-md rounded-2xl border border-[#E9D9C5] bg-white p-5 text-[#29221E] shadow-2xl">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E9D9C5]">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                  <h3 className="font-bold text-base">Return Skates & Settle</h3>
                 </div>
-                <div className="flex justify-between text-[#6E6055]">
-                  <span>Unpaid Group Snacks:</span>
-                  <span className="font-semibold text-[#29221E]">{group.unpaidTabTotal || 0} ETB</span>
+                <button onClick={() => setShowReturnAllModal(false)}>
+                  <X className="h-4 w-4 text-[#6E6055]" />
+                </button>
+              </div>
+              <div className="mt-3 space-y-3 text-xs sm:text-sm">
+                <div className="rounded-xl bg-[#FAF6F0] border border-[#E9D9C5] p-3.5 space-y-1.5">
+                  <div className="flex justify-between">
+                    <span className="text-[#6E6055]">Group:</span>
+                    <span className="font-bold">
+                      Group {group.groupNumber} ({activeSessions.length} Shoes)
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#6E6055]">Name:</span>
+                    <span className="font-semibold">
+                      {group.customerName || `Group ${group.groupNumber}`}
+                    </span>
+                  </div>
+                  <div className="flex justify-between pt-1 border-t border-[#E9D9C5]">
+                    <span className="text-[#6E6055]">Rental Fee:</span>
+                    <span className="font-bold">ETB {unpaidRentalTotal}</span>
+                  </div>
+                  {group.unpaidTabTotal > 0 && (
+                    <div className="flex justify-between text-[#D96827]">
+                      <span>Shop Bill:</span>
+                      <span className="font-bold">+ETB {group.unpaidTabTotal}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between border-t border-[#E9D9C5] pt-2 text-base font-extrabold">
+                    <span>Total To Collect:</span>
+                    <span className="text-[#D96827]">ETB {effectiveTotal}</span>
+                  </div>
                 </div>
-                <div className="flex justify-between border-t border-[#E9D9C5] pt-2 text-base font-bold">
-                  <span>Total Due:</span>
-                  <span className="text-emerald-600">{totalDue} ETB</span>
+
+                <div className="rounded-xl bg-[#FFF4E5] border border-[#F3D5B5] p-3">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#D96827] mb-1">
+                    Custom Price
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      value={returnCustomAmount}
+                      onChange={(e) => setReturnCustomAmount(e.target.value)}
+                      placeholder={String(unpaidRentalTotal)}
+                      className="w-full rounded-lg border border-[#E9D9C5] bg-white px-3 py-1.5 text-sm font-bold text-[#29221E]"
+                    />
+                    <span className="text-xs font-bold text-[#6E6055]">ETB</span>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[#6E6055]">
+                    Payment Method (ETB {effectiveTotal})
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(["CASH", "TELEBIRR", "CBE"] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setReturnPaymentMethod(m)}
+                        className={`rounded-xl border py-2 text-xs font-bold cursor-pointer ${
+                          returnPaymentMethod === m
+                            ? "bg-[#D96827] border-[#D96827] text-white"
+                            : "bg-white border-[#E9D9C5] text-[#29221E]"
+                        }`}
+                      >
+                        {m === "CASH" ? "Cash" : m === "TELEBIRR" ? "Telebirr" : "CBE"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowReturnAllModal(false)}
+                    className="px-3 py-2.5 text-xs font-bold text-[#6E6055] hover:text-[#29221E]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={returningAll}
+                    onClick={() => handleReturnAll("UNPAID")}
+                    className="flex-1 rounded-xl bg-[#FEF3C7] border border-[#F59E0B]/40 py-2.5 px-2 text-[11px] font-bold text-[#92400E] hover:bg-[#FDE68A]"
+                  >
+                    Return Shoe Only (Unpaid / In House)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={returningAll}
+                    onClick={() => handleReturnAll("PAID")}
+                    className="flex-1 rounded-xl bg-emerald-600 py-2.5 px-3 text-xs font-bold text-white hover:bg-emerald-500"
+                  >
+                    {returningAll ? "Settling..." : "Settle & Return Now"}
+                  </button>
                 </div>
               </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-[#6E6055]">Payment Method</label>
-                <div className="flex gap-2">
-                  {(["CASH", "TELEBIRR", "CBE"] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setReturnPaymentMethod(m)}
-                      className={`flex-1 rounded-xl py-2 text-xs font-bold ${
-                        returnPaymentMethod === m
-                          ? "bg-emerald-600 text-white"
-                          : "bg-[#F8F1E7] text-[#6E6055]"
-                      }`}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={returningAll}
-                onClick={handleReturnAll}
-                className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-500"
-              >
-                {returningAll ? "Settling..." : `Confirm Return All (${totalDue} ETB)`}
-              </button>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
       {/* General Group Edit Modal */}
       {showGroupEditModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
