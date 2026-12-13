@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import { formatETB, format12HourTime } from "@/lib/utils";
 import { useAlertModal } from "@/components/ModalAlertProvider";
 import { useLanguage } from "@/lib/i18n";
@@ -92,7 +93,26 @@ export default function ConcessionPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [saleType, setSaleType] = useState<"TAB" | "WALK_IN">("WALK_IN");
   const [paymentTiming, setPaymentTiming] = useState<"PAY_NOW" | "PAY_LATER">("PAY_NOW");
+  const searchParams = useSearchParams();
   const [selectedSkaterId, setSelectedSkaterId] = useState<string>("");
+  const [selectedGroupId, setSelectedGroupId] = useState<string>("");
+  const [selectedGroupNumber, setSelectedGroupNumber] = useState<string>("");
+
+  useEffect(() => {
+    const qSessionId = searchParams.get("sessionId");
+    const qGroupId = searchParams.get("groupId");
+    const qGroupNumber = searchParams.get("groupNumber");
+    if (qGroupId) {
+      setSaleType("TAB");
+      setSelectedGroupId(qGroupId);
+      setSelectedGroupNumber(qGroupNumber || "");
+      setSelectedSkaterId("");
+    } else if (qSessionId) {
+      setSaleType("TAB");
+      setSelectedSkaterId(qSessionId);
+      setSelectedGroupId("");
+    }
+  }, [searchParams]);
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "TELEBIRR" | "CBE">("CASH");
   const [submitting, setSubmitting] = useState(false);
 
@@ -401,7 +421,7 @@ export default function ConcessionPage() {
     e.preventDefault();
     if (cart.length === 0) return;
 
-    if (saleType === "TAB" && !selectedSkaterId) {
+    if (saleType === "TAB" && !selectedSkaterId && !selectedGroupId) {
       showAlert({
         title: "Skater Required",
         message: "Please select an active skater shoe ID to attach this order.",
@@ -421,7 +441,8 @@ export default function ConcessionPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           saleType,
-          rentalSessionId: saleType === "TAB" ? selectedSkaterId : undefined,
+          rentalSessionId: saleType === "TAB" && !selectedGroupId ? selectedSkaterId : undefined,
+          rentalGroupId: saleType === "TAB" && selectedGroupId ? selectedGroupId : undefined,
           shoeId: saleType === "TAB" ? selectedSkater?.shoeId : undefined,
           items: cart.map((i) => ({ productId: i.product._id, quantity: i.quantity })),
           paymentStatus: isPayNow ? "PAID" : "UNPAID",
@@ -702,6 +723,24 @@ export default function ConcessionPage() {
 
                   {/* Skater Selection for Skater Orders */}
                   {saleType === "TAB" && (
+                    <div className="mb-3">
+                      {selectedGroupId ? (
+                        <div className="flex items-center justify-between rounded-xl border border-[#0369A1]/40 bg-[#E0F2FE] px-3 py-2.5 text-xs font-bold text-[#0369A1]">
+                          <span>
+                            Group {selectedGroupNumber || ""} Tab (Family)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedGroupId("");
+                              setSelectedGroupNumber("");
+                            }}
+                            className="text-[11px] underline hover:text-[#29221E]"
+                          >
+                            Change
+                          </button>
+                        </div>
+                      ) : (
                     <div className="mb-3 p-3 rounded-xl bg-[#FFF4E5] border border-[#E9D9C5] text-xs">
                       <label className="block text-[10px] font-bold text-[#D96827] uppercase mb-1">
                         {t("concession.selectActiveSkater", "Select Active Skater")}
@@ -733,6 +772,8 @@ export default function ConcessionPage() {
                             );
                           })}
                         </select>
+                      )}
+                    </div>
                       )}
                     </div>
                   )}
@@ -866,7 +907,7 @@ export default function ConcessionPage() {
                   <button
                     onClick={handleCheckout}
                     disabled={
-                      submitting || cart.length === 0 || (saleType === "TAB" && !selectedSkaterId)
+                      submitting || cart.length === 0 || (saleType === "TAB" && !selectedSkaterId && !selectedGroupId)
                     }
                     className="w-full py-3 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition-all shadow-md shadow-[#D96827]/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-[#D96827] hover:bg-[#C2571A] text-white flex items-center justify-center gap-1.5"
                   >

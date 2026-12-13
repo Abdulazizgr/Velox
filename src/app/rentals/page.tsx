@@ -1595,7 +1595,14 @@ export default function RentalBoardPage() {
 
                   {/* Bottom Operational Action Buttons */}
                   {isActive && (
-                    <div className="mt-3.5 pt-3 border-t border-[#E9D9C5] grid grid-cols-4 gap-1.5 sm:gap-2">
+                    <div className="mt-3.5 pt-3 border-t border-[#E9D9C5] grid grid-cols-5 gap-1.5 sm:gap-2">
+                      <Link
+                        href={`/concession?sessionId=${session._id}`}
+                        className="py-2 px-1 rounded-xl bg-[#FFF4E5] hover:bg-[#FFE8CC] border border-[#E9D9C5] text-[11px] sm:text-xs font-semibold text-[#D96827] transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                        title="Add Snack"
+                      >
+                        <span>Snack</span>
+                      </Link>
                       {!session.hasOwnSkates ? (
                         <button
                           onClick={() => {
