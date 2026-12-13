@@ -25,6 +25,7 @@ export interface GroupSessionItem {
   baseDurationMinutes: number;
   startedAt: string;
   expectedEndTime: string;
+  extensionPrice?: number;
   totalRentalFee: number;
   status: "ACTIVE" | "COMPLETED" | "CANCELLED" | "RETURNED_UNPAID";
   paymentStatus: "PAID" | "UNPAID";
@@ -151,6 +152,10 @@ export default function GroupRentalCard({
   const totalRentalFee = group.sessions
     .filter((s) => s.status !== "CANCELLED")
     .reduce((sum, s) => sum + (s.totalRentalFee || 0), 0);
+
+  const totalExtensionPrice = group.sessions
+    .filter((s) => s.status !== "CANCELLED")
+    .reduce((sum, s) => sum + (s.extensionPrice || 0), 0);
 
   const unpaidRentalTotal = group.sessions
     .filter((s) => s.paymentStatus === "UNPAID" && s.status !== "CANCELLED")
@@ -403,7 +408,13 @@ export default function GroupRentalCard({
                   }`}
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="font-mono font-bold whitespace-nowrap">{s.shoeId}</span>
+                    <span
+                      className={`font-mono font-bold whitespace-nowrap ${
+                        !isReturned && timer.isOverdue ? "text-red-600" : ""
+                      }`}
+                    >
+                      {s.shoeId}
+                    </span>
                     {s.shoeSize > 0 && (
                       <span className="text-xs text-[#6E6055] whitespace-nowrap">#{s.shoeSize}</span>
                     )}
@@ -465,6 +476,11 @@ export default function GroupRentalCard({
         <div className="flex items-center justify-between text-xs mb-3">
           <span className="text-[#6E6055] font-medium">
             Rental Fee: <strong className="text-[#29221E]">ETB {totalRentalFee}</strong>
+            {totalExtensionPrice > 0 && (
+              <span className="ml-1 text-[11px] text-[#D96827] font-semibold">
+                (+ETB {totalExtensionPrice} ext.)
+              </span>
+            )}
             {group.unpaidTabTotal > 0 && (
               <span className="ml-1.5 text-[#D96827] font-bold">
                 + {group.unpaidTabTotal} Snacks
