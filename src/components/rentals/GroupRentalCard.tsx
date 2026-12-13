@@ -42,6 +42,7 @@ export interface GroupRentalData {
   status: "ACTIVE" | "COMPLETED";
   paymentStatus: "PAID" | "UNPAID";
   sessions: GroupSessionItem[];
+  groupSales?: Array<{ items?: Array<{ quantity: number }>; paymentStatus?: string }>;
   unpaidTabTotal: number;
   tabTotal: number;
 }
@@ -161,6 +162,13 @@ export default function GroupRentalCard({
     .filter((s) => s.paymentStatus === "UNPAID" && s.status !== "CANCELLED")
     .reduce((sum, s) => sum + (s.totalRentalFee || 0), 0);
   const totalDue = unpaidRentalTotal + (group.unpaidTabTotal || 0);
+  const totalSnackUnits = (group.groupSales || [])
+    .filter((s) => s.paymentStatus === "UNPAID")
+    .reduce(
+      (sum, s) =>
+        sum + (s.items || []).reduce((itemSum, i) => itemSum + (i.quantity || 0), 0),
+      0
+    );
 
   // Progress bar percentage for earliest session
   let progressPct = 100;
@@ -473,6 +481,12 @@ export default function GroupRentalCard({
 
       {/* Fee Row & Bottom Action Buttons (matches normal skate card) */}
       <div className="mt-3 pt-3 border-t border-[#E9D9C5]">
+        {group.unpaidTabTotal > 0 && (
+          <div className="mb-2.5 flex items-center justify-between rounded-xl bg-[#FFF4E5] border border-[#F3D5B5] px-3 py-1.5 text-xs font-bold text-[#D96827]">
+            <span>🍿 Snacks Tab ({totalSnackUnits} units)</span>
+            <span>+ETB {group.unpaidTabTotal}</span>
+          </div>
+        )}
         <div className="flex items-center justify-between text-xs mb-3">
           <span className="text-[#6E6055] font-medium">
             Rental Fee: <strong className="text-[#29221E]">ETB {totalRentalFee}</strong>
