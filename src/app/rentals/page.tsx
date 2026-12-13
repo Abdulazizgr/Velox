@@ -2153,6 +2153,94 @@ export default function RentalBoardPage() {
                   </div>
                 )}
 
+                {/* Group Selected Shoes List */}
+                {isGroupMode && (
+                  <div className="p-3 rounded-xl bg-[#FAF6F0] border border-[#E9D9C5] space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#29221E]">
+                        Selected Shoes ({groupItems.length})
+                      </span>
+                      <div className="flex rounded-lg bg-[#E9D9C5]/60 p-0.5 text-[11px] font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setGroupSameDuration(true)}
+                          className={`px-2 py-0.5 rounded-md ${
+                            groupSameDuration
+                              ? "bg-[#0369A1] text-white"
+                              : "text-[#6E6055]"
+                          }`}
+                        >
+                          Same for all
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGroupSameDuration(false)}
+                          className={`px-2 py-0.5 rounded-md ${
+                            !groupSameDuration
+                              ? "bg-[#0369A1] text-white"
+                              : "text-[#6E6055]"
+                          }`}
+                        >
+                          Per shoe
+                        </button>
+                      </div>
+                    </div>
+
+                    {groupItems.length === 0 ? (
+                      <p className="text-xs text-[#8B8179]">
+                        Click shoes from the dropdown above to add them to this group.
+                      </p>
+                    ) : (
+                      <div className="space-y-1 max-h-36 overflow-y-auto">
+                        {groupItems.map((item) => (
+                          <div
+                            key={item.shoeId}
+                            className="flex items-center justify-between rounded-lg bg-white border border-[#E9D9C5] px-2.5 py-1.5 text-xs"
+                          >
+                            <span className="font-mono font-bold text-[#29221E]">
+                              {item.shoeId}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {!groupSameDuration && (
+                                <select
+                                  value={item.durationMinutes}
+                                  onChange={(e) =>
+                                    setGroupItems((prev) =>
+                                      prev.map((x) =>
+                                        x.shoeId === item.shoeId
+                                          ? {
+                                              ...x,
+                                              durationMinutes: Number(e.target.value) as 30 | 60,
+                                            }
+                                          : x
+                                      )
+                                    )
+                                  }
+                                  className="rounded border border-[#E9D9C5] bg-[#FAF6F0] px-1.5 py-0.5 text-[11px] font-bold text-[#29221E]"
+                                >
+                                  <option value={30}>30m</option>
+                                  <option value={60}>1h</option>
+                                </select>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setGroupItems((prev) =>
+                                    prev.filter((x) => x.shoeId !== item.shoeId)
+                                  )
+                                }
+                                className="rounded p-0.5 text-[#8B8179] hover:bg-red-50 hover:text-red-600"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Step 4: Duration & Pricing */}
                 <div>
                   <label className="block text-xs font-semibold text-[#29221E] uppercase tracking-wider mb-1.5">
