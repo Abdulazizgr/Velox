@@ -91,7 +91,7 @@ export default function GroupRentalCard({
   const [showExtendModal, setShowExtendModal] = useState(false);
   const [extendTarget, setExtendTarget] = useState<"ALL" | "SELECTED">("ALL");
   const [selectedSessionIds, setSelectedSessionIds] = useState<string[]>([]);
-  const [extendMinutes, setExtendMinutes] = useState<15 | 30 | 60>(30);
+  const [extendMinutes, setExtendMinutes] = useState<-30 | -15 | 15 | 30 | 60>(30);
   const [extending, setExtending] = useState(false);
 
   const [showAddShoeModal, setShowAddShoeModal] = useState(false);
@@ -282,8 +282,14 @@ export default function GroupRentalCard({
                 </button>
                 <button
                   type="button"
-                  title="Cancel"
-                  onClick={() => onCancelSession(earliestSession)}
+                  title="Cancel Group"
+                  onClick={async () => {
+                    if (!confirm(`Cancel entire Group ${group.groupNumber} and return all shoes?`)) return;
+                    const res = await fetch(`/api/rentals/group/${group._id}/cancel`, {
+                      method: "POST",
+                    });
+                    if (res.ok) onRefresh();
+                  }}
                   className="rounded-lg border border-[#E9D9C5] p-1.5 text-[#6E6055] hover:bg-red-50 hover:text-red-600"
                 >
                   <Ban className="h-3.5 w-3.5" />
@@ -366,11 +372,13 @@ export default function GroupRentalCard({
                       : "bg-white border-[#E9D9C5] text-[#29221E]"
                   }`}
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold">{s.shoeId}</span>
-                    {s.shoeSize > 0 && <span className="text-xs text-[#6E6055]">#{s.shoeSize}</span>}
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-mono font-bold whitespace-nowrap">{s.shoeId}</span>
+                    {s.shoeSize > 0 && (
+                      <span className="text-xs text-[#6E6055] whitespace-nowrap">#{s.shoeSize}</span>
+                    )}
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1 shrink-0">
                     {isReturned ? (
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
                         <CheckCircle2 className="h-3.5 w-3.5" /> Returned
@@ -378,7 +386,7 @@ export default function GroupRentalCard({
                     ) : (
                       <>
                         <span
-                          className={`font-mono font-bold mr-1 ${
+                          className={`font-mono font-bold mr-1 whitespace-nowrap ${
                             timer.isOverdue
                               ? "text-red-600"
                               : timer.mins <= 5
@@ -560,19 +568,21 @@ export default function GroupRentalCard({
                 </div>
               )}
 
-              <div className="flex gap-2">
-                {([15, 30, 60] as const).map((m) => (
+              <div className="grid grid-cols-5 gap-1.5">
+                {([-30, -15, 15, 30, 60] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setExtendMinutes(m)}
-                    className={`flex-1 rounded-xl border py-2 text-xs font-bold ${
+                    className={`rounded-xl border py-2 text-xs font-bold ${
                       extendMinutes === m
-                        ? "border-[#0369A1] bg-[#E0F2FE] text-[#0369A1]"
+                        ? m < 0
+                          ? "border-red-500 bg-red-50 text-red-600"
+                          : "border-[#0369A1] bg-[#E0F2FE] text-[#0369A1]"
                         : "border-[#E9D9C5] bg-[#FAF6F0] text-[#6E6055]"
                     }`}
                   >
-                    +{m} min
+                    {m > 0 ? `+${m}m` : `${m}m`}
                   </button>
                 ))}
               </div>

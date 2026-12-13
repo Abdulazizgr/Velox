@@ -22,9 +22,9 @@ export async function POST(
     } = await req.json();
 
     const minutes = Number(addedMinutes);
-    if (![15, 30, 60].includes(minutes)) {
+    if (![-30, -15, 15, 30, 60].includes(minutes)) {
       return NextResponse.json(
-        { error: "Extension must be 15, 30, or 60 minutes" },
+        { error: "Time adjustment must be -30, -15, 15, 30, or 60 minutes" },
         { status: 400 }
       );
     }
@@ -55,23 +55,26 @@ export async function POST(
     const now = new Date();
     for (const s of targetSessions) {
       const isWeekend = s.pricingType === "WEEKEND";
+      const absMins = Math.abs(minutes);
+      const sign = minutes < 0 ? -1 : 1;
       let fee = 0;
       if (s.hasOwnSkates) {
-        if (minutes === 15) fee = isWeekend ? 75 : 50;
-        else if (minutes === 30) fee = isWeekend ? 150 : 100;
+        if (absMins === 15) fee = isWeekend ? 75 : 50;
+        else if (absMins === 30) fee = isWeekend ? 150 : 100;
         else fee = isWeekend ? 200 : 150;
       } else {
-        if (minutes === 15) fee = isWeekend ? 100 : 75;
-        else if (minutes === 30) fee = isWeekend ? 200 : 150;
+        if (absMins === 15) fee = isWeekend ? 100 : 75;
+        else if (absMins === 30) fee = isWeekend ? 200 : 150;
         else fee = isWeekend ? 300 : 250;
       }
+      fee = fee * sign;
 
-      s.totalMinutes = (s.totalMinutes || 0) + minutes;
+      s.totalMinutes = Math.max(5, (s.totalMinutes || 0) + minutes);
       s.expectedEndTime = new Date(
         new Date(s.expectedEndTime).getTime() + minutes * 60 * 1000
       );
-      s.extensionPrice = (s.extensionPrice || 0) + fee;
-      s.totalRentalFee = (s.totalRentalFee || 0) + fee;
+      s.extensionPrice = Math.max(0, (s.extensionPrice || 0) + fee);
+      s.totalRentalFee = Math.max(0, (s.totalRentalFee || 0) + fee);
       s.extensions.push({
         addedMinutes: minutes,
         additionalFee: fee,
