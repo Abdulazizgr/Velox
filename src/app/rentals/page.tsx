@@ -11,7 +11,6 @@ import {
 } from "@/lib/utils";
 import { useAlertModal } from "@/components/ModalAlertProvider";
 import { useLanguage } from "@/lib/i18n";
-import GroupIssueModal from "@/components/rentals/GroupIssueModal";
 import GroupRentalCard, {
   GroupRentalData,
 } from "@/components/rentals/GroupRentalCard";
@@ -109,7 +108,11 @@ export default function RentalBoardPage() {
   const { t, lang } = useLanguage();
   const [sessions, setSessions] = useState<RentalSessionItem[]>([]);
   const [groups, setGroups] = useState<GroupRentalData[]>([]);
-  const [showGroupIssueModal, setShowGroupIssueModal] = useState(false);
+  const [isGroupMode, setIsGroupMode] = useState(false);
+  const [groupSameDuration, setGroupSameDuration] = useState(true);
+  const [groupItems, setGroupItems] = useState<
+    Array<{ shoeId: string; durationMinutes: 30 | 60; hasOwnSkates?: boolean }>
+  >([]);
   const [loading, setLoading] = useState(true);
   const [isOwner, setIsOwner] = useState(false);
   const [now, setNow] = useState(Date.now());
@@ -584,6 +587,51 @@ export default function RentalBoardPage() {
   // Handle Start Rental
   const handleStartRental = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isGroupMode) {
+      if (groupItems.length === 0) {
+        showAlert({
+          title: "Shoes Required",
+          message: "Please select at least one shoe for Group Skating.",
+          type: "warning",
+        });
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const res = await fetch("/api/rentals/group", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            customerName: customerName.trim(),
+            customerPhone: customerPhone.trim(),
+            paymentStatus: paymentOption,
+            paymentMethod: paymentOption === "PAID" ? paymentMethod : undefined,
+            startTime: customStartTime.trim() || undefined,
+            items: groupItems.map((i) => ({
+              shoeId: i.shoeId,
+              hasOwnSkates: i.hasOwnSkates,
+              durationMinutes: groupSameDuration ? duration : i.durationMinutes,
+            })),
+          }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          setShowNewModal(false);
+          setIsGroupMode(false);
+          setGroupItems([]);
+          setCustomerName("");
+          setCustomerPhone("");
+          fetchRentals();
+          fetchAvailableShoes();
+        } else {
+          showAlert({ title: "Error", message: data.error || "Failed to start group", type: "error" });
+        }
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     if (!hasOwnSkates && !selectedShoeId) {
       showAlert({
         title: "Shoe Required",
@@ -1064,14 +1112,6 @@ export default function RentalBoardPage() {
               <Plus className="h-4 w-4" />
               <span>{t("rentals.issueSkates", "+ Issue Skates")}</span>
             </button>
-
-            <button
-              onClick={() => setShowGroupIssueModal(true)}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-500 rounded-xl transition-all shadow-md shadow-indigo-600/20 cursor-pointer"
-            >
-              <Users className="h-4 w-4" />
-              <span>Group Skating</span>
-            </button>
           </div>
         </div>
 
@@ -1248,6 +1288,18 @@ export default function RentalBoardPage() {
                   }}
                   onAddGroupSnack={(g) => {
                     window.location.href = `/concession?groupId=${g._id}&groupNumber=${g.groupNumber}`;
+                  }}
+                  onEditSession={(s) => {
+                    const matched = sessions.find((x) => x._id === s._id);
+                    if (matched) openEditModal(matched);
+                  }}
+                  onSwapShoe={(s) => {
+                    const matched = sessions.find((x) => x._id === s._id);
+                    if (matched) setSwapSession(matched);
+                  }}
+                  onCancelSession={(s) => {
+                    const matched = sessions.find((x) => x._id === s._id);
+                    if (matched) setCancelSession(matched);
                   }}
                 />
               ))}
@@ -1677,6 +1729,35 @@ export default function RentalBoardPage() {
                   </label>
                 </div>
 
+                {/* Group Skating Toggle */}
+                <div className="p-3 bg-[#FAF6F0] border border-[#E9D9C5] rounded-xl flex items-center justify-between">
+                  <div>
+                    <div className="text-sm font-bold text-[#29221E] flex items-center gap-1.5">
+                      <Users className="h-4 w-4 text-[#0369A1]" />
+                      <span>Group / Family Skating</span>
+                    </div>
+                    <div className="text-[11px] text-[#6E6055]">
+                      Select multiple shoes under one group card
+                    </div>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isGroupMode}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setIsGroupMode(checked);
+                        if (checked) {
+                          setHasOwnSkates(false);
+                          setGroupItems([]);
+                        }
+                      }}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-[#E9D9C5] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0369A1]"></div>
+                  </label>
+                </div>
+
                 {!hasOwnSkates ? (
                   <>
                     {/* Step 1: Select Shoe Size */}
@@ -2013,9 +2094,25 @@ export default function RentalBoardPage() {
                                         key={s._id}
                                         type="button"
                                         onClick={() => {
-                                          setSelectedShoeId(s.shoeId);
-                                          setShoeDropdownOpen(false);
-                                          setShoeSearchQuery("");
+                                          if (isGroupMode) {
+                                            setGroupItems((prev) =>
+                                              prev.some((i) => i.shoeId === s.shoeId)
+                                                ? prev
+                                                : [
+                                                    ...prev,
+                                                    {
+                                                      shoeId: s.shoeId,
+                                                      durationMinutes:
+                                                        duration === 30 ? 30 : 60,
+                                                    },
+                                                  ]
+                                            );
+                                            setShoeSearchQuery("");
+                                          } else {
+                                            setSelectedShoeId(s.shoeId);
+                                            setShoeDropdownOpen(false);
+                                            setShoeSearchQuery("");
+                                          }
                                         }}
                                         className={`w-full px-3.5 py-2 text-left flex items-center justify-between text-xs transition-colors cursor-pointer ${
                                           isSelected
@@ -3180,15 +3277,6 @@ export default function RentalBoardPage() {
             </div>
           </div>
         )}
-        <GroupIssueModal
-          isOpen={showGroupIssueModal}
-          onClose={() => setShowGroupIssueModal(false)}
-          availableShoes={availableShoes}
-          onSuccess={() => {
-            fetchRentals();
-            fetchAvailableShoes();
-          }}
-        />
       </main>
     </div>
   );

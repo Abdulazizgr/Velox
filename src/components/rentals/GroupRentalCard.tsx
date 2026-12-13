@@ -8,9 +8,13 @@ import {
   Clock,
   Coffee,
   Plus,
+  Minus,
   RotateCcw,
   CheckCircle2,
   X,
+  Pencil,
+  Ban,
+  Repeat,
 } from "lucide-react";
 
 export interface GroupSessionItem {
@@ -53,6 +57,9 @@ interface GroupRentalCardProps {
   onRefresh: () => void;
   onReturnSingleShoe: (session: GroupSessionItem) => void;
   onAddGroupSnack: (group: GroupRentalData) => void;
+  onEditSession: (session: GroupSessionItem) => void;
+  onSwapShoe: (session: GroupSessionItem) => void;
+  onCancelSession: (session: GroupSessionItem) => void;
 }
 
 function formatRemaining(expectedEndTime: string, nowMs: number) {
@@ -74,11 +81,13 @@ export default function GroupRentalCard({
   onRefresh,
   onReturnSingleShoe,
   onAddGroupSnack,
+  onEditSession,
+  onSwapShoe,
+  onCancelSession,
 }: GroupRentalCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  // Modals inside card
   const [showExtendModal, setShowExtendModal] = useState(false);
   const [extendTarget, setExtendTarget] = useState<"ALL" | "SELECTED">("ALL");
   const [selectedSessionIds, setSelectedSessionIds] = useState<string[]>([]);
@@ -189,29 +198,29 @@ export default function GroupRentalCard({
   const readyShoes = availableShoes.filter((s) => s.status === "AVAILABLE");
 
   return (
-    <div className="rounded-2xl border-2 border-indigo-500/70 bg-zinc-900/95 p-4 text-zinc-100 shadow-lg ring-1 ring-indigo-500/20">
+    <div className="bg-white rounded-2xl border-2 border-[#0369A1] p-4 shadow-sm text-[#29221E] transition-all">
       {/* Header / Collapsed Summary */}
       <div
         onClick={() => setExpanded((prev) => !prev)}
         className="flex cursor-pointer items-center justify-between gap-3"
       >
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-400">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#E0F2FE] text-[#0369A1]">
             <Users className="h-5 w-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="rounded-md bg-indigo-600 px-2 py-0.5 text-xs font-bold text-white">
+              <span className="rounded-lg bg-[#0369A1] px-2.5 py-0.5 text-xs font-bold text-white">
                 Group {group.groupNumber}
               </span>
-              <span className="font-semibold text-white">
+              <span className="font-bold text-[#29221E]">
                 {group.customerName || `Group ${group.groupNumber}`}
               </span>
             </div>
-            <div className="mt-0.5 text-xs text-zinc-400">
-              {activeSessions.length} active / {group.sessions.length} total shoes
+            <div className="mt-0.5 text-xs text-[#6E6055] font-medium">
+              {activeSessions.length} active / {group.sessions.length} shoes
               {group.unpaidTabTotal > 0 && (
-                <span className="ml-2 text-amber-400">
+                <span className="ml-2 text-[#D96827] font-semibold">
                   • Snacks: {group.unpaidTabTotal} ETB
                 </span>
               )}
@@ -219,18 +228,18 @@ export default function GroupRentalCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {earliestTimer && (
             <div className="text-right">
               <div
-                className={`font-mono text-lg font-bold ${
-                  earliestTimer.isOverdue ? "text-red-400" : "text-emerald-400"
+                className={`font-mono text-lg font-extrabold ${
+                  earliestTimer.isOverdue ? "text-red-600" : "text-emerald-600"
                 }`}
               >
                 {earliestTimer.formatted}
               </div>
               {!allSameTime && earliestSession && (
-                <div className="text-[10px] text-zinc-400">
+                <div className="text-[10px] font-medium text-[#6E6055]">
                   Earliest: {earliestSession.shoeId}
                 </div>
               )}
@@ -238,7 +247,7 @@ export default function GroupRentalCard({
           )}
           <button
             type="button"
-            className="rounded-lg bg-zinc-800 p-1.5 text-zinc-400 hover:text-white"
+            className="rounded-lg bg-[#F8F1E7] p-1.5 text-[#6E6055] hover:text-[#29221E]"
           >
             {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
@@ -247,43 +256,71 @@ export default function GroupRentalCard({
 
       {/* Expanded Shoe List */}
       {expanded && (
-        <div className="mt-3 space-y-1.5 border-t border-zinc-800 pt-3">
+        <div className="mt-3 space-y-2 border-t border-[#E9D9C5] pt-3">
           {group.sessions.map((s) => {
             const timer = formatRemaining(s.expectedEndTime, nowMs);
             const isReturned = s.status !== "ACTIVE";
             return (
               <div
                 key={s._id}
-                className={`flex items-center justify-between rounded-xl px-3 py-2 text-sm ${
-                  isReturned ? "bg-zinc-950/40 text-zinc-500" : "bg-zinc-800/70"
+                className={`flex items-center justify-between rounded-xl px-3 py-2 text-xs sm:text-sm border ${
+                  isReturned
+                    ? "bg-[#FAF6F0] border-[#E9D9C5] text-[#8C7E72]"
+                    : "bg-[#FFFDF9] border-[#E9D9C5] text-[#29221E]"
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold">{s.shoeId}</span>
+                  <span className="font-bold">{s.shoeId}</span>
                   {s.shoeSize > 0 && (
-                    <span className="text-xs text-zinc-400">Sz {s.shoeSize}</span>
+                    <span className="text-xs text-[#6E6055]">Sz {s.shoeSize}</span>
                   )}
-                  <span className="text-xs text-zinc-400">({s.baseDurationMinutes}m)</span>
+                  <span className="text-xs text-[#6E6055]">({s.baseDurationMinutes}m)</span>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-1.5">
                   {isReturned ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-emerald-400">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
                       <CheckCircle2 className="h-3.5 w-3.5" /> Returned
                     </span>
                   ) : (
                     <>
                       <span
-                        className={`font-mono text-xs font-bold ${
-                          timer.isOverdue ? "text-red-400" : "text-emerald-400"
+                        className={`font-mono text-xs font-bold mr-1 ${
+                          timer.isOverdue ? "text-red-600" : "text-emerald-600"
                         }`}
                       >
                         {timer.formatted}
                       </span>
                       <button
                         type="button"
+                        title="Edit"
+                        onClick={() => onEditSession(s)}
+                        className="rounded-lg bg-[#F8F1E7] p-1.5 text-[#6E6055] hover:text-[#29221E]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      {!s.hasOwnSkates && (
+                        <button
+                          type="button"
+                          title="Change Shoe"
+                          onClick={() => onSwapShoe(s)}
+                          className="rounded-lg bg-[#F8F1E7] p-1.5 text-[#6E6055] hover:text-[#29221E]"
+                        >
+                          <Repeat className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        title="Cancel Shoe"
+                        onClick={() => onCancelSession(s)}
+                        className="rounded-lg bg-red-50 p-1.5 text-red-600 hover:bg-red-100"
+                      >
+                        <Ban className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => onReturnSingleShoe(s)}
-                        className="rounded-lg bg-zinc-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-600"
+                        className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-500"
                       >
                         Return
                       </button>
@@ -297,14 +334,14 @@ export default function GroupRentalCard({
       )}
 
       {/* Group Action Bar */}
-      <div className="mt-3 flex flex-wrap gap-2 border-t border-zinc-800 pt-3">
+      <div className="mt-3.5 flex flex-wrap gap-2 border-t border-[#E9D9C5] pt-3">
         <button
           type="button"
           onClick={() => onAddGroupSnack(group)}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/25"
+          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#FFF4E5] px-2.5 py-2 text-xs font-bold text-[#D96827] hover:bg-[#FFE8CC] cursor-pointer"
         >
           <Coffee className="h-3.5 w-3.5" />
-          Add Snack
+          Snack
         </button>
 
         <button
@@ -313,25 +350,26 @@ export default function GroupRentalCard({
             setSelectedSessionIds(activeSessions.map((s) => s._id));
             setShowExtendModal(true);
           }}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-500/15 px-3 py-2 text-xs font-semibold text-blue-300 hover:bg-blue-500/25"
+          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#E0F2FE] px-2.5 py-2 text-xs font-bold text-[#0369A1] hover:bg-[#BAE6FD] cursor-pointer"
         >
-          <Clock className="h-3.5 w-3.5" />
-          Add Time
+          <Plus className="h-3.5 w-3.5" />
+          <Minus className="h-3 w-3" />
+          Time
         </button>
 
         <button
           type="button"
           onClick={() => setShowAddShoeModal(true)}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-500/15 px-3 py-2 text-xs font-semibold text-indigo-300 hover:bg-indigo-500/25"
+          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#F8F1E7] px-2.5 py-2 text-xs font-bold text-[#29221E] hover:bg-[#EFE4D4] cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" />
-          Add Shoe
+          Shoe
         </button>
 
         <button
           type="button"
           onClick={() => setShowReturnAllModal(true)}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500 cursor-pointer"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           Return All
@@ -340,21 +378,23 @@ export default function GroupRentalCard({
 
       {/* Extend Modal */}
       {showExtendModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-5">
-            <div className="flex items-center justify-between pb-3">
-              <h3 className="font-bold">Extend Group {group.groupNumber}</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#E9D9C5] bg-white p-5 text-[#29221E] shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E9D9C5]">
+              <h3 className="font-bold">Adjust Time — Group {group.groupNumber}</h3>
               <button onClick={() => setShowExtendModal(false)}>
-                <X className="h-4 w-4 text-zinc-400" />
+                <X className="h-4 w-4 text-[#6E6055]" />
               </button>
             </div>
-            <div className="space-y-3">
+            <div className="mt-3 space-y-3">
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => setExtendTarget("ALL")}
-                  className={`flex-1 rounded-lg py-1.5 text-xs font-semibold ${
-                    extendTarget === "ALL" ? "bg-indigo-600 text-white" : "bg-zinc-800 text-zinc-400"
+                  className={`flex-1 rounded-xl py-1.5 text-xs font-bold ${
+                    extendTarget === "ALL"
+                      ? "bg-[#0369A1] text-white"
+                      : "bg-[#F8F1E7] text-[#6E6055]"
                   }`}
                 >
                   All Active ({activeSessions.length})
@@ -362,10 +402,10 @@ export default function GroupRentalCard({
                 <button
                   type="button"
                   onClick={() => setExtendTarget("SELECTED")}
-                  className={`flex-1 rounded-lg py-1.5 text-xs font-semibold ${
+                  className={`flex-1 rounded-xl py-1.5 text-xs font-bold ${
                     extendTarget === "SELECTED"
-                      ? "bg-indigo-600 text-white"
-                      : "bg-zinc-800 text-zinc-400"
+                      ? "bg-[#0369A1] text-white"
+                      : "bg-[#F8F1E7] text-[#6E6055]"
                   }`}
                 >
                   Select Shoes
@@ -373,7 +413,7 @@ export default function GroupRentalCard({
               </div>
 
               {extendTarget === "SELECTED" && (
-                <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-zinc-800 p-2">
+                <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-[#E9D9C5] p-2">
                   {activeSessions.map((s) => (
                     <label key={s._id} className="flex items-center gap-2 text-sm">
                       <input
@@ -387,7 +427,7 @@ export default function GroupRentalCard({
                           }
                         }}
                       />
-                      <span>{s.shoeId}</span>
+                      <span className="font-medium">{s.shoeId}</span>
                     </label>
                   ))}
                 </div>
@@ -399,10 +439,10 @@ export default function GroupRentalCard({
                     key={m}
                     type="button"
                     onClick={() => setExtendMinutes(m)}
-                    className={`flex-1 rounded-lg border py-2 text-xs font-semibold ${
+                    className={`flex-1 rounded-xl border py-2 text-xs font-bold ${
                       extendMinutes === m
-                        ? "border-indigo-500 bg-indigo-500/20 text-indigo-300"
-                        : "border-zinc-700 bg-zinc-800 text-zinc-400"
+                        ? "border-[#0369A1] bg-[#E0F2FE] text-[#0369A1]"
+                        : "border-[#E9D9C5] bg-[#FAF6F0] text-[#6E6055]"
                     }`}
                   >
                     +{m} min
@@ -414,9 +454,9 @@ export default function GroupRentalCard({
                 type="button"
                 disabled={extending}
                 onClick={handleExtend}
-                className="w-full rounded-xl bg-indigo-600 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
+                className="w-full rounded-xl bg-[#D96827] py-2.5 text-sm font-bold text-white hover:bg-[#C2571A]"
               >
-                {extending ? "Extending..." : "Confirm Extension"}
+                {extending ? "Updating..." : "Confirm Time"}
               </button>
             </div>
           </div>
@@ -425,19 +465,19 @@ export default function GroupRentalCard({
 
       {/* Add Late Shoe Modal */}
       {showAddShoeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-5">
-            <div className="flex items-center justify-between pb-3">
-              <h3 className="font-bold">Add Late Shoe to Group {group.groupNumber}</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#E9D9C5] bg-white p-5 text-[#29221E] shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E9D9C5]">
+              <h3 className="font-bold">Add Late Shoe — Group {group.groupNumber}</h3>
               <button onClick={() => setShowAddShoeModal(false)}>
-                <X className="h-4 w-4 text-zinc-400" />
+                <X className="h-4 w-4 text-[#6E6055]" />
               </button>
             </div>
-            <div className="space-y-3">
+            <div className="mt-3 space-y-3">
               <select
                 value={lateShoeId}
                 onChange={(e) => setLateShoeId(e.target.value)}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white"
+                className="w-full rounded-xl border border-[#E9D9C5] bg-[#FAF6F0] px-3 py-2 text-sm text-[#29221E]"
               >
                 <option value="">Select available shoe...</option>
                 {readyShoes.map((s) => (
@@ -453,10 +493,10 @@ export default function GroupRentalCard({
                     key={m}
                     type="button"
                     onClick={() => setLateDuration(m)}
-                    className={`flex-1 rounded-lg border py-2 text-xs font-semibold ${
+                    className={`flex-1 rounded-xl border py-2 text-xs font-bold ${
                       lateDuration === m
-                        ? "border-indigo-500 bg-indigo-500/20 text-indigo-300"
-                        : "border-zinc-700 bg-zinc-800 text-zinc-400"
+                        ? "border-[#D96827] bg-[#FFF4E5] text-[#D96827]"
+                        : "border-[#E9D9C5] bg-[#FAF6F0] text-[#6E6055]"
                     }`}
                   >
                     {m === 30 ? "30 Minutes" : "1 Hour"}
@@ -468,7 +508,7 @@ export default function GroupRentalCard({
                 type="button"
                 disabled={addingShoe || !lateShoeId}
                 onClick={handleAddLateShoe}
-                className="w-full rounded-xl bg-indigo-600 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                className="w-full rounded-xl bg-[#D96827] py-2.5 text-sm font-bold text-white hover:bg-[#C2571A] disabled:opacity-50"
               >
                 {addingShoe ? "Adding..." : "Add Shoe to Group"}
               </button>
@@ -479,42 +519,42 @@ export default function GroupRentalCard({
 
       {/* Return All Settlement Modal */}
       {showReturnAllModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-5">
-            <div className="flex items-center justify-between pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#E9D9C5] bg-white p-5 text-[#29221E] shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E9D9C5]">
               <h3 className="font-bold">Return All — Group {group.groupNumber}</h3>
               <button onClick={() => setShowReturnAllModal(false)}>
-                <X className="h-4 w-4 text-zinc-400" />
+                <X className="h-4 w-4 text-[#6E6055]" />
               </button>
             </div>
-            <div className="space-y-3 text-sm">
-              <div className="rounded-xl bg-zinc-950 p-3 space-y-1.5">
-                <div className="flex justify-between text-zinc-400">
+            <div className="mt-3 space-y-3 text-sm">
+              <div className="rounded-xl bg-[#FAF6F0] border border-[#E9D9C5] p-3 space-y-1.5">
+                <div className="flex justify-between text-[#6E6055]">
                   <span>Unpaid Skate & Extensions:</span>
-                  <span className="text-white">{unpaidRentalTotal} ETB</span>
+                  <span className="font-semibold text-[#29221E]">{unpaidRentalTotal} ETB</span>
                 </div>
-                <div className="flex justify-between text-zinc-400">
+                <div className="flex justify-between text-[#6E6055]">
                   <span>Unpaid Group Snacks:</span>
-                  <span className="text-white">{group.unpaidTabTotal || 0} ETB</span>
+                  <span className="font-semibold text-[#29221E]">{group.unpaidTabTotal || 0} ETB</span>
                 </div>
-                <div className="flex justify-between border-t border-zinc-800 pt-2 text-base font-bold">
+                <div className="flex justify-between border-t border-[#E9D9C5] pt-2 text-base font-bold">
                   <span>Total Due:</span>
-                  <span className="text-emerald-400">{totalDue} ETB</span>
+                  <span className="text-emerald-600">{totalDue} ETB</span>
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Payment Method</label>
+                <label className="mb-1 block text-xs font-medium text-[#6E6055]">Payment Method</label>
                 <div className="flex gap-2">
                   {(["CASH", "TELEBIRR", "CBE"] as const).map((m) => (
                     <button
                       key={m}
                       type="button"
                       onClick={() => setReturnPaymentMethod(m)}
-                      className={`flex-1 rounded-lg py-2 text-xs font-semibold ${
+                      className={`flex-1 rounded-xl py-2 text-xs font-bold ${
                         returnPaymentMethod === m
                           ? "bg-emerald-600 text-white"
-                          : "bg-zinc-800 text-zinc-400"
+                          : "bg-[#F8F1E7] text-[#6E6055]"
                       }`}
                     >
                       {m}
@@ -527,7 +567,7 @@ export default function GroupRentalCard({
                 type="button"
                 disabled={returningAll}
                 onClick={handleReturnAll}
-                className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500"
+                className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-500"
               >
                 {returningAll ? "Settling..." : `Confirm Return All (${totalDue} ETB)`}
               </button>
