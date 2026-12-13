@@ -1595,7 +1595,7 @@ export default function RentalBoardPage() {
 
                   {/* Bottom Operational Action Buttons */}
                   {isActive && (
-                    <div className="mt-3.5 pt-3 border-t border-[#E9D9C5] grid grid-cols-5 gap-1.5 sm:gap-2">
+                    <div className="mt-3.5 pt-3 border-t border-[#E9D9C5] grid grid-cols-4 gap-1.5 sm:gap-2">
                       <Link
                         href={`/concession?sessionId=${session._id}`}
                         className="py-2 px-1 rounded-xl bg-[#FFF4E5] hover:bg-[#FFE8CC] border border-[#E9D9C5] text-[11px] sm:text-xs font-semibold text-[#D96827] transition-colors flex items-center justify-center gap-1 cursor-pointer"
@@ -1622,21 +1622,13 @@ export default function RentalBoardPage() {
                       )}
 
                       <button
-                        onClick={() => openTimeAdjustModal(session, -30)}
-                        className="py-2 px-1 rounded-xl bg-[#FFF0E6] hover:bg-[#FCD8C2] border border-[#E9D9C5] text-[11px] sm:text-xs font-bold text-[#C2571A] transition-colors flex items-center justify-center gap-0.5 sm:gap-1 cursor-pointer"
-                        title={t("rentals.decrease30", "-30m")}
-                      >
-                        <Minus className="h-3 w-3 text-[#C2571A]" />
-                        <span>{t("rentals.decrease30", "-30m")}</span>
-                      </button>
-
-                      <button
                         onClick={() => openTimeAdjustModal(session, 30)}
-                        className="py-2 px-1 rounded-xl bg-[#FFF4E5] hover:bg-[#FCEAD2] border border-[#E9D9C5] text-[11px] sm:text-xs font-bold text-[#D96827] transition-colors flex items-center justify-center gap-0.5 sm:gap-1 cursor-pointer"
-                        title={t("rentals.extend30", "+30m")}
+                        className="py-2 px-1 rounded-xl bg-[#FFF4E5] hover:bg-[#FCEAD2] border border-[#E9D9C5] text-[11px] sm:text-xs font-bold text-[#D96827] transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                        title="Adjust Time"
                       >
                         <Plus className="h-3 w-3 text-[#D96827]" />
-                        <span>{t("rentals.extend30", "+30m")}</span>
+                        <Minus className="h-3 w-3 text-[#D96827]" />
+                        <span>Time</span>
                       </button>
 
                       <button
@@ -1646,10 +1638,10 @@ export default function RentalBoardPage() {
                           setReturnCustomAmount(session.totalRentalFee ? String(session.totalRentalFee) : "");
                         }}
                         className="py-2 px-1 rounded-xl bg-[#D96827] hover:bg-[#C2571A] text-[11px] sm:text-xs font-bold text-white transition-colors flex items-center justify-center gap-1 cursor-pointer shadow-sm"
-                        title={t("rentals.returnSettle", "Return & Settle")}
+                        title="Return"
                       >
                         <Check className="h-3.5 w-3.5" />
-                        <span>{t("rentals.returnSettle", "Return")}</span>
+                        <span>Return</span>
                       </button>
                     </div>
                   )}
