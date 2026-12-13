@@ -48,6 +48,8 @@ export interface IRentalSession extends Document {
   billedToShoeId?: string;
   billedToCustomerName?: string;
   payingForSessionIds?: string[];
+  groupId?: mongoose.Types.ObjectId;
+  groupNumber?: number;
   shoeSwaps: IShoeSwapLog[];
   extensions: ISessionExtensionLog[];
   registeredByStaffId?: string;
@@ -170,6 +172,14 @@ const RentalSessionSchema = new Schema<IRentalSession>(
     payingForSessionIds: {
       type: [String],
       default: [],
+    },
+    groupId: {
+      type: Schema.Types.ObjectId,
+      ref: "RentalGroup",
+      index: true,
+    },
+    groupNumber: {
+      type: Number,
     },
     shoeSwaps: [
       {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
-import { Product, Sale, RentalSession } from "@/models";
+import { Product, Sale, RentalSession, RentalGroup } from "@/models";
 import { getSession } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
@@ -14,6 +14,7 @@ export async function POST(req: NextRequest) {
     const {
       saleType, // "TAB" | "WALK_IN"
       rentalSessionId,
+      rentalGroupId,
       shoeId,
       items, // Array of { productId, quantity }
       paymentStatus = "PAID", // "PAID" | "UNPAID"
@@ -27,24 +28,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (saleType === "TAB" && !rentalSessionId) {
+    if (saleType === "TAB" && !rentalSessionId && !rentalGroupId) {
       return NextResponse.json(
-        { error: "Active rental session must be specified to add to a skater's tab." },
+        { error: "Active rental session or group must be specified to add to a tab." },
         { status: 400 }
       );
     }
 
     await connectDB();
 
-    // 1. If tab sale, verify rental session exists and is ACTIVE
+    // 1. If tab sale, verify rental session or group exists and is ACTIVE
     let activeRental = null;
+    let activeGroup = null;
     if (saleType === "TAB") {
-      activeRental = await RentalSession.findById(rentalSessionId);
-      if (!activeRental || activeRental.status !== "ACTIVE") {
-        return NextResponse.json(
-          { error: "The selected rental session is no longer active." },
-          { status: 400 }
-        );
+      if (rentalGroupId) {
+        activeGroup = await RentalGroup.findById(rentalGroupId);
+        if (!activeGroup || activeGroup.status !== "ACTIVE") {
+          return NextResponse.json(
+            { error: "The selected rental group is no longer active." },
+            { status: 400 }
+          );
+        }
+      } else {
+        activeRental = await RentalSession.findById(rentalSessionId);
+        if (!activeRental || activeRental.status !== "ACTIVE") {
+          return NextResponse.json(
+            { error: "The selected rental session is no longer active." },
+            { status: 400 }
+          );
+        }
       }
     }
 
@@ -94,8 +106,9 @@ export async function POST(req: NextRequest) {
 
     const sale = await Sale.create({
       rentalSessionId: activeRental?._id,
-      shoeId: activeRental?.shoeId || shoeId,
-      saleType: activeRental ? "TAB" : "WALK_IN",
+      rentalGroupId: activeGroup?._id,
+      shoeId: activeRental?.shoeId || (activeGroup ? `GROUP-${activeGroup.groupNumber}` : shoeId),
+      saleType: activeRental || activeGroup ? "TAB" : "WALK_IN",
       items: saleItems,
       totalAmount: calculatedTotal,
       paymentStatus: isPaid ? "PAID" : "UNPAID",

@@ -3,6 +3,7 @@ export * from "./Shoe";
 export * from "./Product";
 export * from "./Category";
 export * from "./RentalSession";
+export * from "./RentalGroup";
 export * from "./Sale";
 export * from "./Expense";
 export * from "./ExpenseCategory";

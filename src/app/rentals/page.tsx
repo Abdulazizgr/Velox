@@ -11,6 +11,10 @@ import {
 } from "@/lib/utils";
 import { useAlertModal } from "@/components/ModalAlertProvider";
 import { useLanguage } from "@/lib/i18n";
+import GroupIssueModal from "@/components/rentals/GroupIssueModal";
+import GroupRentalCard, {
+  GroupRentalData,
+} from "@/components/rentals/GroupRentalCard";
 import {
   Timer,
   Plus,
@@ -23,6 +27,7 @@ import {
   Sparkles,
   Footprints,
   User,
+  Users,
   Check,
   X,
   Volume2,
@@ -103,6 +108,8 @@ export default function RentalBoardPage() {
   const { showAlert, showConfirm } = useAlertModal();
   const { t, lang } = useLanguage();
   const [sessions, setSessions] = useState<RentalSessionItem[]>([]);
+  const [groups, setGroups] = useState<GroupRentalData[]>([]);
+  const [showGroupIssueModal, setShowGroupIssueModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isOwner, setIsOwner] = useState(false);
   const [now, setNow] = useState(Date.now());
@@ -317,13 +324,20 @@ export default function RentalBoardPage() {
   const fetchRentals = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/rentals?status=ALL&todayOnly=true&activeBoard=true");
+      const [res, groupRes] = await Promise.all([
+        fetch("/api/rentals?status=ALL&todayOnly=true&activeBoard=true"),
+        fetch("/api/rentals/group?status=ACTIVE"),
+      ]);
       if (res.ok) {
         const data = await res.json();
         setSessions(data.sessions || []);
         if (typeof data.isOwner === "boolean") {
           setIsOwner(data.isOwner);
         }
+      }
+      if (groupRes.ok) {
+        const groupData = await groupRes.json();
+        setGroups(groupData.groups || []);
       }
     } catch (e) {
       console.error(e);
@@ -1050,6 +1064,14 @@ export default function RentalBoardPage() {
               <Plus className="h-4 w-4" />
               <span>{t("rentals.issueSkates", "+ Issue Skates")}</span>
             </button>
+
+            <button
+              onClick={() => setShowGroupIssueModal(true)}
+              className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-500 rounded-xl transition-all shadow-md shadow-indigo-600/20 cursor-pointer"
+            >
+              <Users className="h-4 w-4" />
+              <span>Group Skating</span>
+            </button>
           </div>
         </div>
 
@@ -1211,7 +1233,27 @@ export default function RentalBoardPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
-            {filteredSessions.map((session) => {
+            {statusTab === "ACTIVE" &&
+              groups.map((group) => (
+                <GroupRentalCard
+                  key={group._id}
+                  group={group}
+                  availableShoes={availableShoes}
+                  onRefresh={fetchRentals}
+                  onReturnSingleShoe={(s) => {
+                    const matched = sessions.find((x) => x._id === s._id);
+                    if (matched) {
+                      setReturnSession(matched);
+                    }
+                  }}
+                  onAddGroupSnack={(g) => {
+                    window.location.href = `/concession?groupId=${g._id}&groupNumber=${g.groupNumber}`;
+                  }}
+                />
+              ))}
+            {filteredSessions
+              .filter((session) => !(session as { groupId?: string }).groupId)
+              .map((session) => {
               const timer = getSessionTimerData(session);
               const isActive = session.status === "ACTIVE";
 
@@ -3138,6 +3180,15 @@ export default function RentalBoardPage() {
             </div>
           </div>
         )}
+        <GroupIssueModal
+          isOpen={showGroupIssueModal}
+          onClose={() => setShowGroupIssueModal(false)}
+          availableShoes={availableShoes}
+          onSuccess={() => {
+            fetchRentals();
+            fetchAvailableShoes();
+          }}
+        />
       </main>
     </div>
   );

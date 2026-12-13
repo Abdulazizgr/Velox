@@ -14,6 +14,7 @@ export interface ISaleItem {
 
 export interface ISale extends Document {
   rentalSessionId?: mongoose.Types.ObjectId; // Attached to skater if tab
+  rentalGroupId?: mongoose.Types.ObjectId; // Attached to group if group tab
   shoeId?: string; // Quick reference if tab
   saleType: SaleType;
   items: ISaleItem[];
@@ -30,6 +31,11 @@ const SaleSchema = new Schema<ISale>(
     rentalSessionId: {
       type: Schema.Types.ObjectId,
       ref: "RentalSession",
+      index: true,
+    },
+    rentalGroupId: {
+      type: Schema.Types.ObjectId,
+      ref: "RentalGroup",
       index: true,
     },
     shoeId: {

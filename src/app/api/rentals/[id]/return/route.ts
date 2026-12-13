@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
-import { RentalSession, Shoe, Sale } from "@/models";
+import { RentalSession, RentalGroup, Shoe, Sale } from "@/models";
 import { getSession } from "@/lib/auth";
 import { getEthiopiaDayBounds } from "@/lib/dateUtils";
 
@@ -69,6 +69,19 @@ export async function POST(
       session.paymentStatus = "UNPAID";
       await session.save();
 
+    if (session.groupId) {
+      const remainingActive = await RentalSession.countDocuments({
+        groupId: session.groupId,
+        status: "ACTIVE",
+      });
+      if (remainingActive === 0) {
+        await RentalGroup.updateOne(
+          { _id: session.groupId },
+          { $set: { status: "COMPLETED" } }
+        );
+      }
+    }
+
       return NextResponse.json({
         success: true,
         message: `Shoe ${session.shoeId} returned to shelf & marked AVAILABLE. Customer kept in 'Unpaid Returns' tab until settled.`,
@@ -88,6 +101,19 @@ export async function POST(
       session.paymentMethod = paymentMethod;
     }
     await session.save();
+
+    if (session.groupId) {
+      const remainingActive = await RentalSession.countDocuments({
+        groupId: session.groupId,
+        status: "ACTIVE",
+      });
+      if (remainingActive === 0) {
+        await RentalGroup.updateOne(
+          { _id: session.groupId },
+          { $set: { status: "COMPLETED" } }
+        );
+      }
+    }
 
     // 5. Mark any attached unpaid Tab snacks as PAID
     await Sale.updateMany(

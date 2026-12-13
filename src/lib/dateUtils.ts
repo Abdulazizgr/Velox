@@ -19,6 +19,17 @@ export function getEthiopiaHour(date: Date | string | number): number {
 }
 
 /**
+ * Returns YYYY-MM-DD string in Ethiopia timezone (UTC+3)
+ */
+export function getEthiopiaDateKey(date: Date = new Date()): string {
+  const eatDate = new Date(date.getTime() + EAT_OFFSET_MS);
+  const year = eatDate.getUTCFullYear();
+  const month = String(eatDate.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(eatDate.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/**
  * Returns UTC start and end Date objects corresponding to 00:00:00.000 and 23:59:59.999 in Addis Ababa
  */
 export function getEthiopiaDayBounds(date: Date = new Date()): { start: Date; end: Date } {
