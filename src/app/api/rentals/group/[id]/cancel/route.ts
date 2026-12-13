@@ -4,7 +4,7 @@ import { RentalGroup, RentalSession, Shoe } from "@/models";
 import { getSession } from "@/lib/auth";
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -14,6 +14,16 @@ export async function POST(
     }
 
     const { id } = await params;
+    let sessionIds: string[] | undefined;
+    try {
+      const body = await req.json();
+      if (Array.isArray(body?.sessionIds) && body.sessionIds.length > 0) {
+        sessionIds = body.sessionIds;
+      }
+    } catch {
+      // No body means cancel all
+    }
+
     await connectDB();
 
     const group = await RentalGroup.findById(id);
@@ -21,26 +31,37 @@ export async function POST(
       return NextResponse.json({ error: "Group not found" }, { status: 404 });
     }
 
-    const sessions = await RentalSession.find({ groupId: group._id });
+    const query: Record<string, unknown> = { groupId: group._id, status: "ACTIVE" };
+    if (sessionIds) {
+      query._id = { $in: sessionIds };
+    }
+
+    const sessions = await RentalSession.find(query);
     for (const s of sessions) {
-      if (s.status === "ACTIVE") {
-        s.status = "CANCELLED";
-        await s.save();
-        if (!s.hasOwnSkates && s.shoeId) {
-          await Shoe.updateOne(
-            { shoeId: s.shoeId, status: "RENTED" },
-            { $set: { status: "AVAILABLE" } }
-          );
-        }
+      s.status = "CANCELLED";
+      await s.save();
+      if (!s.hasOwnSkates && s.shoeId) {
+        await Shoe.updateOne(
+          { shoeId: s.shoeId, status: "RENTED" },
+          { $set: { status: "AVAILABLE" } }
+        );
       }
     }
 
-    group.status = "COMPLETED";
-    await group.save();
+    const remainingActive = await RentalSession.countDocuments({
+      groupId: group._id,
+      status: "ACTIVE",
+    });
+    if (remainingActive === 0) {
+      group.status = "COMPLETED";
+      await group.save();
+    }
 
     return NextResponse.json({
       success: true,
-      message: `Group ${group.groupNumber} cancelled`,
+      message: sessionIds
+        ? `Cancelled ${sessions.length} shoe(s) from Group ${group.groupNumber}`
+        : `Group ${group.groupNumber} cancelled`,
     });
   } catch (error) {
     console.error("Cancel group error:", error);

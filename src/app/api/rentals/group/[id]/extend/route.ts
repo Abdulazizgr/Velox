@@ -22,9 +22,9 @@ export async function POST(
     } = await req.json();
 
     const minutes = Number(addedMinutes);
-    if (![-30, -15, 15, 30, 60].includes(minutes)) {
+    if (![-60, -30, 30, 60].includes(minutes)) {
       return NextResponse.json(
-        { error: "Time adjustment must be -30, -15, 15, 30, or 60 minutes" },
+        { error: "Time adjustment must be -60, -30, 30, or 60 minutes" },
         { status: 400 }
       );
     }

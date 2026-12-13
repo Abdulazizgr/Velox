@@ -15,6 +15,7 @@ import {
   Repeat,
   User,
 } from "lucide-react";
+import { format12HourTime } from "@/lib/utils";
 
 export interface GroupSessionItem {
   _id: string;
@@ -28,6 +29,7 @@ export interface GroupSessionItem {
   status: "ACTIVE" | "COMPLETED" | "CANCELLED" | "RETURNED_UNPAID";
   paymentStatus: "PAID" | "UNPAID";
   isShoeReturned?: boolean;
+  shoeSwaps?: Array<{ oldShoeId: string; newShoeId: string; swappedAt?: string }>;
 }
 
 export interface GroupRentalData {
@@ -71,7 +73,7 @@ function formatRemaining(expectedEndTime: string, nowMs: number) {
     isOverdue: diffMs < 0,
     diffMs,
     mins,
-    formatted: diffMs < 0 ? `-${formatted}` : formatted,
+    formatted,
   };
 }
 
@@ -91,7 +93,7 @@ export default function GroupRentalCard({
   const [showExtendModal, setShowExtendModal] = useState(false);
   const [extendTarget, setExtendTarget] = useState<"ALL" | "SELECTED">("ALL");
   const [selectedSessionIds, setSelectedSessionIds] = useState<string[]>([]);
-  const [extendMinutes, setExtendMinutes] = useState<-30 | -15 | 15 | 30 | 60>(30);
+  const [extendMinutes, setExtendMinutes] = useState<-60 | -30 | 30 | 60>(30);
   const [extending, setExtending] = useState(false);
 
   const [showAddShoeModal, setShowAddShoeModal] = useState(false);
@@ -113,6 +115,13 @@ export default function GroupRentalCard({
     "CASH"
   );
   const [savingGroupEdit, setSavingGroupEdit] = useState(false);
+  const [editMode, setEditMode] = useState<"ALL" | "PER_SHOE">("ALL");
+  const [editSelectedSessionId, setEditSelectedSessionId] = useState("");
+
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelMode, setCancelMode] = useState<"ALL" | "SELECTED">("ALL");
+  const [cancelSessionIds, setCancelSessionIds] = useState<string[]>([]);
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     const interval = setInterval(() => setNowMs(Date.now()), 1000);
@@ -271,6 +280,8 @@ export default function GroupRentalCard({
                   type="button"
                   title="Edit Group"
                   onClick={() => {
+                    setEditMode("ALL");
+                    setEditSelectedSessionId(activeSessions[0]?._id || "");
                     setEditGroupName(group.customerName || "");
                     setEditGroupPhone(group.customerPhone || "");
                     setEditGroupPaymentStatus(group.paymentStatus || "UNPAID");
@@ -283,12 +294,10 @@ export default function GroupRentalCard({
                 <button
                   type="button"
                   title="Cancel Group"
-                  onClick={async () => {
-                    if (!confirm(`Cancel entire Group ${group.groupNumber} and return all shoes?`)) return;
-                    const res = await fetch(`/api/rentals/group/${group._id}/cancel`, {
-                      method: "POST",
-                    });
-                    if (res.ok) onRefresh();
+                  onClick={() => {
+                    setCancelMode("ALL");
+                    setCancelSessionIds(activeSessions.map((s) => s._id));
+                    setShowCancelModal(true);
                   }}
                   className="rounded-lg border border-[#E9D9C5] p-1.5 text-[#6E6055] hover:bg-red-50 hover:text-red-600"
                 >
@@ -350,10 +359,31 @@ export default function GroupRentalCard({
               />
             </div>
             <div className="mt-2 text-xs font-medium text-[#6E6055]">
-              {!allSameTime && earliestSession
-                ? `Earliest: ${earliestSession.shoeId}`
-                : `All ${activeSessions.length} shoes same time`}
+              Time: {format12HourTime(earliestSession.startedAt)} • Due in:{" "}
+              {format12HourTime(earliestSession.expectedEndTime)}
             </div>
+            {!allSameTime && earliestSession && (
+              <div className="mt-0.5 text-[11px] font-semibold text-[#D96827]">
+                Earliest: {earliestSession.shoeId}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Shoe Swap History */}
+        {group.sessions.some((s) => s.shoeSwaps && s.shoeSwaps.length > 0) && (
+          <div className="mt-2 space-y-1">
+            {group.sessions.flatMap((s) =>
+              (s.shoeSwaps || []).map((sw, idx) => (
+                <div
+                  key={`${s._id}-swap-${idx}`}
+                  className="text-[11px] font-medium text-[#6E6055] bg-[#FAF6F0] border border-[#E9D9C5] rounded-lg px-2.5 py-1"
+                >
+                  🔄 Swapped <span className="font-mono font-bold">{sw.oldShoeId}</span> →{" "}
+                  <span className="font-mono font-bold text-[#29221E]">{sw.newShoeId}</span>
+                </div>
+              ))
+            )}
           </div>
         )}
 
@@ -396,14 +426,6 @@ export default function GroupRentalCard({
                         >
                           {timer.formatted}
                         </span>
-                        <button
-                          type="button"
-                          title="Edit Shoe"
-                          onClick={() => onEditSession(s)}
-                          className="rounded-lg bg-[#FAF6F0] p-1.5 text-[#6E6055] hover:text-[#29221E]"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
                         {!s.hasOwnSkates && (
                           <button
                             type="button"
@@ -414,14 +436,6 @@ export default function GroupRentalCard({
                             <Repeat className="h-3.5 w-3.5" />
                           </button>
                         )}
-                        <button
-                          type="button"
-                          title="Cancel"
-                          onClick={() => onCancelSession(s)}
-                          className="rounded-lg bg-red-50 p-1.5 text-red-600 hover:bg-red-100"
-                        >
-                          <Ban className="h-3.5 w-3.5" />
-                        </button>
                         <button
                           type="button"
                           onClick={() => onReturnSingleShoe(s)}
@@ -568,8 +582,8 @@ export default function GroupRentalCard({
                 </div>
               )}
 
-              <div className="grid grid-cols-5 gap-1.5">
-                {([-30, -15, 15, 30, 60] as const).map((m) => (
+              <div className="grid grid-cols-4 gap-2">
+                {([-60, -30, 30, 60] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
@@ -723,6 +737,61 @@ export default function GroupRentalCard({
               </button>
             </div>
             <div className="mt-3 space-y-3 text-sm">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditMode("ALL")}
+                  className={`flex-1 rounded-xl py-1.5 text-xs font-bold ${
+                    editMode === "ALL"
+                      ? "bg-[#0369A1] text-white"
+                      : "bg-[#F8F1E7] text-[#6E6055]"
+                  }`}
+                >
+                  All Group
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditMode("PER_SHOE")}
+                  className={`flex-1 rounded-xl py-1.5 text-xs font-bold ${
+                    editMode === "PER_SHOE"
+                      ? "bg-[#0369A1] text-white"
+                      : "bg-[#F8F1E7] text-[#6E6055]"
+                  }`}
+                >
+                  Per Shoe
+                </button>
+              </div>
+
+              {editMode === "PER_SHOE" ? (
+                <div className="space-y-3">
+                  <select
+                    value={editSelectedSessionId}
+                    onChange={(e) => setEditSelectedSessionId(e.target.value)}
+                    className="w-full rounded-xl border border-[#E9D9C5] bg-[#FAF6F0] px-3 py-2 text-sm text-[#29221E]"
+                  >
+                    {activeSessions.map((s) => (
+                      <option key={s._id} value={s._id}>
+                        {s.shoeId} {s.shoeSize > 0 ? `(Sz ${s.shoeSize})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!editSelectedSessionId}
+                    onClick={() => {
+                      const target = activeSessions.find((s) => s._id === editSelectedSessionId);
+                      if (target) {
+                        setShowGroupEditModal(false);
+                        onEditSession(target);
+                      }
+                    }}
+                    className="w-full rounded-xl bg-[#D96827] py-2.5 text-sm font-bold text-white hover:bg-[#C2571A]"
+                  >
+                    Edit Selected Shoe
+                  </button>
+                </div>
+              ) : (
+                <>
               <div>
                 <label className="mb-1 block text-xs font-medium text-[#6E6055]">
                   Customer / Family Name (Optional)
@@ -798,6 +867,99 @@ export default function GroupRentalCard({
                 className="w-full rounded-xl bg-[#D96827] py-2.5 text-sm font-bold text-white hover:bg-[#C2571A]"
               >
                 {savingGroupEdit ? "Saving..." : "Save Group Changes"}
+              </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Group / Select Shoes Modal */}
+      {showCancelModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#E9D9C5] bg-white p-5 text-[#29221E] shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E9D9C5]">
+              <h3 className="font-bold">Cancel — Group {group.groupNumber}</h3>
+              <button onClick={() => setShowCancelModal(false)}>
+                <X className="h-4 w-4 text-[#6E6055]" />
+              </button>
+            </div>
+            <div className="mt-3 space-y-3 text-sm">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCancelMode("ALL")}
+                  className={`flex-1 rounded-xl py-1.5 text-xs font-bold ${
+                    cancelMode === "ALL"
+                      ? "bg-red-600 text-white"
+                      : "bg-[#F8F1E7] text-[#6E6055]"
+                  }`}
+                >
+                  Cancel All ({activeSessions.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCancelMode("SELECTED")}
+                  className={`flex-1 rounded-xl py-1.5 text-xs font-bold ${
+                    cancelMode === "SELECTED"
+                      ? "bg-red-600 text-white"
+                      : "bg-[#F8F1E7] text-[#6E6055]"
+                  }`}
+                >
+                  Select Shoes
+                </button>
+              </div>
+
+              {cancelMode === "SELECTED" && (
+                <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-[#E9D9C5] p-2">
+                  {activeSessions.map((s) => (
+                    <label key={s._id} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={cancelSessionIds.includes(s._id)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setCancelSessionIds((prev) => [...prev, s._id]);
+                          } else {
+                            setCancelSessionIds((prev) => prev.filter((id) => id !== s._id));
+                          }
+                        }}
+                      />
+                      <span className="font-mono font-bold">{s.shoeId}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={cancelling || (cancelMode === "SELECTED" && cancelSessionIds.length === 0)}
+                onClick={async () => {
+                  setCancelling(true);
+                  try {
+                    const res = await fetch(`/api/rentals/group/${group._id}/cancel`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(
+                        cancelMode === "SELECTED" ? { sessionIds: cancelSessionIds } : {}
+                      ),
+                    });
+                    if (res.ok) {
+                      setShowCancelModal(false);
+                      onRefresh();
+                    }
+                  } finally {
+                    setCancelling(false);
+                  }
+                }}
+                className="w-full rounded-xl bg-red-600 py-2.5 text-sm font-bold text-white hover:bg-red-500 disabled:opacity-50"
+              >
+                {cancelling
+                  ? "Cancelling..."
+                  : cancelMode === "ALL"
+                  ? "Confirm Cancel All"
+                  : `Cancel Selected (${cancelSessionIds.length})`}
               </button>
             </div>
           </div>
