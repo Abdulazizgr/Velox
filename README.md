@@ -1,2 +1,2 @@
-# Velox — Skate Rink 
+# Velox — Skate
 
