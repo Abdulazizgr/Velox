@@ -1273,27 +1273,8 @@ export default function RentalBoardPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
-            {(statusTab === "ACTIVE" ||
-              statusTab === "OVERDUE" ||
-              statusTab === "UNPAID_RETURNS") &&
-              groups
-                .filter((group) => {
-                  if (statusTab === "ACTIVE") return true;
-                  if (statusTab === "OVERDUE") {
-                    return group.sessions.some(
-                      (s) =>
-                        s.status === "ACTIVE" &&
-                        new Date(s.expectedEndTime).getTime() < now
-                    );
-                  }
-                  if (statusTab === "UNPAID_RETURNS") {
-                    return group.sessions.some(
-                      (s) => s.status === "RETURNED_UNPAID"
-                    );
-                  }
-                  return false;
-                })
-                .map((group) => (
+            {statusTab === "ACTIVE" &&
+              groups.map((group) => (
                 <GroupRentalCard
                   key={group._id}
                   group={group}
@@ -1323,7 +1304,11 @@ export default function RentalBoardPage() {
                 />
               ))}
             {filteredSessions
-              .filter((session) => !(session as { groupId?: string }).groupId)
+              .filter(
+                (session) =>
+                  statusTab !== "ACTIVE" ||
+                  !(session as { groupId?: string }).groupId
+              )
               .map((session) => {
               const timer = getSessionTimerData(session);
               const isActive = session.status === "ACTIVE";
@@ -1378,6 +1363,11 @@ export default function RentalBoardPage() {
                               <span className="text-xs font-black px-2 py-0.5 rounded-lg bg-[#FFF4E5] text-[#D96827] border border-[#E9D9C5]">
                                 {t("common.size", "Size")} #{session.shoeSize}
                               </span>
+                              {(session as { groupNumber?: number }).groupNumber && (
+                                <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-[#E0F2FE] text-[#0369A1] border border-[#BAE6FD]">
+                                  Group {(session as { groupNumber?: number }).groupNumber}
+                                </span>
+                              )}
                               {session.isExtended && (
                                 <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-[#FFF4E5] text-[#D96827] border border-[#D96827]/30 whitespace-nowrap">
                                   {session.extendedType === "EXTENDED_SMALL" ? "EXT-S" : session.extendedType === "EXTENDED_LARGE" ? "EXT-L" : "EXT-M"}
