@@ -81,6 +81,8 @@ export default function DailyReportPage() {
   const [showCloseModal, setShowCloseModal] = useState(false);
   const [closingFloat, setClosingFloat] = useState("");
   const [countedCash, setCountedCash] = useState("");
+  const [countedTelebirr, setCountedTelebirr] = useState("");
+  const [countedCbe, setCountedCbe] = useState("");
   const [closeNotes, setCloseNotes] = useState("");
   const [closing, setClosing] = useState(false);
 
@@ -697,6 +699,34 @@ export default function DailyReportPage() {
                     autoFocus
                     className="w-full px-3 py-2.5 text-base font-bold rounded-xl border-2 border-[#D96827] bg-white text-[#29221E] font-mono focus:outline-none shadow-xs"
                   />
+                </div>
+
+                {/* 3b. Actual Telebirr & CBE Inputs */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#8B8179] uppercase mb-1">
+                      Actual Telebirr (ETB)
+                    </label>
+                    <input
+                      type="number"
+                      value={countedTelebirr}
+                      onChange={(e) => setCountedTelebirr(e.target.value)}
+                      placeholder={String(registerData?.summary.channels.telebirr.inflow || 0)}
+                      className="w-full px-3 py-2 text-sm font-bold rounded-xl border border-[#E9D9C5] bg-white text-[#29221E] font-mono focus:outline-none focus:border-[#D96827]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#8B8179] uppercase mb-1">
+                      Actual CBE (ETB)
+                    </label>
+                    <input
+                      type="number"
+                      value={countedCbe}
+                      onChange={(e) => setCountedCbe(e.target.value)}
+                      placeholder={String(registerData?.summary.channels.cbe.inflow || 0)}
+                      className="w-full px-3 py-2 text-sm font-bold rounded-xl border border-[#E9D9C5] bg-white text-[#29221E] font-mono focus:outline-none focus:border-[#D96827]"
+                    />
+                  </div>
                 </div>
 
                 {/* 4. Live Discrepancy Indicator */}

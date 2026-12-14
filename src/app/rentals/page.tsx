@@ -1273,8 +1273,27 @@ export default function RentalBoardPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
-            {statusTab === "ACTIVE" &&
-              groups.map((group) => (
+            {(statusTab === "ACTIVE" ||
+              statusTab === "OVERDUE" ||
+              statusTab === "UNPAID_RETURNS") &&
+              groups
+                .filter((group) => {
+                  if (statusTab === "ACTIVE") return true;
+                  if (statusTab === "OVERDUE") {
+                    return group.sessions.some(
+                      (s) =>
+                        s.status === "ACTIVE" &&
+                        new Date(s.expectedEndTime).getTime() < now
+                    );
+                  }
+                  if (statusTab === "UNPAID_RETURNS") {
+                    return group.sessions.some(
+                      (s) => s.status === "RETURNED_UNPAID"
+                    );
+                  }
+                  return false;
+                })
+                .map((group) => (
                 <GroupRentalCard
                   key={group._id}
                   group={group}
